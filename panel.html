@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JOJOPOLO</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #39ff14;
+    --red: #ff3131;
+    --amber: #ffb800;
+    --blue: #00bfff;
+    --bg: #0d0d1a;
+    --panel: #1a1a2e;
+    --border: #2a2a4a;
+  }
+
+  body {
+    background: var(--bg);
+    color: #c8c8e8;
+    font-family: 'Press Start 2P', monospace;
+    min-height: 100vh;
+    padding: 24px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* scanlines */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px);
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* stars */
+  #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .star {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: #fff;
+    opacity: 0;
+    animation: twinkle 3s infinite;
+  }
+  @keyframes twinkle { 0%,100%{opacity:0} 50%{opacity:0.5} }
+
+  .wrap { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; }
+
+  /* HEADER */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .logo-text { font-size: 11px; color: var(--green); text-shadow: 0 0 12px rgba(57,255,20,0.4); }
+  .logo-sub { font-family: 'VT323', monospace; font-size: 17px; color: #555588; margin-top: 5px; }
+  .clock-wrap { text-align: right; }
+  .clock-label { font-size: 7px; color: #444466; margin-bottom: 3px; }
+  .clock { font-family: 'VT323', monospace; font-size: 26px; color: var(--amber); text-shadow: 0 0 8px rgba(255,184,0,0.3); }
+
+  /* DIVIDER */
+  .divider {
+    height: 3px;
+    background: repeating-linear-gradient(90deg, var(--border) 0, var(--border) 8px, transparent 8px, transparent 12px);
+    margin-bottom: 20px;
+  }
+
+  /* GRID */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+  /* CARD */
+  .card {
+    background: var(--panel);
+    border: 3px solid var(--border);
+    padding: 18px;
+    clip-path: polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+    transition: border-color 0.3s;
+  }
+  .card.online  { border-color: rgba(57,255,20,0.5); }
+  .card.offline { border-color: rgba(255,49,49,0.4); }
+  .card.loading { border-color: rgba(255,184,0,0.5); }
+
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+  .card-title { flex: 1; }
+  .game-name { font-size: 8px; color: #e0e0ff; margin-bottom: 5px; }
+  .game-sub { font-family: 'VT323', monospace; font-size: 15px; color: #555599; }
+
+  .badge {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 7px; padding: 5px 8px; border: 2px solid;
+  }
+  .badge.online  { color: var(--green); border-color: var(--green); background: rgba(57,255,20,0.07); }
+  .badge.offline { color: var(--red);   border-color: var(--red);   background: rgba(255,49,49,0.07); }
+  .badge.loading { color: var(--amber); border-color: var(--amber); background: rgba(255,184,0,0.07); }
+
+  .dot { width: 6px; height: 6px; background: currentColor; flex-shrink: 0; }
+  .dot.pulse { animation: blink 1s step-end infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* STATS */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .stat { background: rgba(0,0,0,0.3); padding: 8px; border-left: 2px solid var(--border); }
+  .stat-label { font-family: 'VT323', monospace; font-size: 13px; color: #444468; margin-bottom: 3px; }
+  .stat-val { font-family: 'VT323', monospace; font-size: 22px; }
+  .stat-val.green { color: var(--green); }
+  .stat-val.amber { color: var(--amber); }
+  .stat-val.muted { color: #33335a; }
+
+  /* PBAR */
+  .pbar-label { font-family: 'VT323', monospace; font-size: 13px; color: #444468; margin-bottom: 4px; }
+  .pbar-track { height: 10px; background: #05050f; border: 2px solid var(--border); margin-bottom: 10px; }
+  .pbar-fill { height: 100%; transition: width 0.6s; }
+  .pbar-fill.green { background: repeating-linear-gradient(90deg,var(--green) 0,var(--green) 6px,rgba(57,255,20,0.4) 6px,rgba(57,255,20,0.4) 8px); }
+  .pbar-fill.amber { background: repeating-linear-gradient(90deg,var(--amber) 0,var(--amber) 6px,rgba(255,184,0,0.4) 6px,rgba(255,184,0,0.4) 8px); }
+  .pbar-fill.red   { background: repeating-linear-gradient(90deg,var(--red) 0,var(--red) 6px,rgba(255,49,49,0.4) 6px,rgba(255,49,49,0.4) 8px); }
+
+  /* BUTTONS */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px; padding: 10px 4px;
+    border: 2px solid; background: transparent; cursor: pointer;
+    transition: all 0.1s; letter-spacing: 0.5px;
+    clip-path: polygon(0 3px,3px 3px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px));
+  }
+  .btn:active:not(:disabled) { transform: translateY(2px); }
+  .btn.green { color: var(--green); border-color: var(--green); }
+  .btn.green:hover:not(:disabled) { background: rgba(57,255,20,0.1); box-shadow: 0 0 10px rgba(57,255,20,0.15); }
+  .btn.red   { color: var(--red);   border-color: var(--red); }
+  .btn.red:hover:not(:disabled)   { background: rgba(255,49,49,0.1); }
+  .btn.amber { color: var(--amber); border-color: var(--amber); }
+  .btn.amber:hover:not(:disabled) { background: rgba(255,184,0,0.1); }
+  .btn.blue  { color: var(--blue);  border-color: var(--blue); }
+  .btn.blue:hover:not(:disabled)  { background: rgba(0,191,255,0.1); }
+  .btn:disabled { color: #2a2a4a; border-color: #1e1e38; cursor: not-allowed; }
+
+  /* CONSOLE */
+  .console {
+    background: #05050f;
+    border: 2px solid var(--border);
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .console-title {
+    font-size: 7px; color: #333358; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .console-title::before {
+    content: ''; display: inline-block;
+    width: 8px; height: 8px;
+    background: var(--green);
+    animation: blink 1.2s step-end infinite;
+  }
+  .log-lines { font-family: 'VT323', monospace; font-size: 15px; line-height: 1.7; }
+  .log-line  { display: flex; gap: 10px; }
+  .log-time  { color: #2a2a50; min-width: 56px; }
+  .log-ok    { color: var(--green); }
+  .log-info  { color: #4444aa; }
+  .log-warn  { color: var(--amber); }
+  .log-err   { color: var(--red); }
+  .log-msg   { color: #6666aa; }
+
+  /* FOOTER */
+  .footer { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  .mini {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    padding: 12px; text-align: center;
+  }
+  .mini-label { font-family: 'VT323', monospace; font-size: 13px; color: #333358; margin-bottom: 4px; }
+  .mini-val   { font-family: 'VT323', monospace; font-size: 24px; color: var(--blue); }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    font-size: 7px; padding: 10px 14px;
+    border: 2px solid var(--green);
+    background: rgba(5,5,16,0.97);
+    color: var(--green); z-index: 200;
+    opacity: 0; transform: translateY(8px);
+    transition: all 0.25s;
+    clip-path: polygon(0 3px,3px 3px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px));
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ERROR BANNER */
+  .err-banner {
+    display: none;
+    background: rgba(255,49,49,0.1);
+    border: 2px solid var(--red);
+    color: var(--red);
+    font-family: 'VT323', monospace;
+    font-size: 15px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+
+  @media (max-width: 600px) {
+    .grid { grid-template-columns: 1fr; }
+    .footer { grid-template-columns: 1fr; }
+    .logo-text { font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="stars"></div>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <div class="logo-text">JOJOPOLO.FR</div>
+      <div class="logo-sub">Panneau de contrôle de serveurs</div>
+    </div>
+    <div class="clock-wrap">
+      <div class="clock-label">SYSTÈME</div>
+      <div class="clock" id="clock">00:00:00</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ERROR BANNER -->
+  <div class="err-banner" id="err-banner">
+    ⚠ Impossible de contacter l'API — vérifie que le backend tourne sur jojopolo.fr:8080
+  </div>
+
+  <!-- CARDS -->
+  <div class="grid">
+
+    <!-- MINECRAFT -->
+    <div class="card offline" id="card-MINECRAFT">
+      <div class="card-head">
+        <div class="card-title">
+          <div class="game-name">MINECRAFT</div>
+          <div class="game-sub">Survie Java</div>
+        </div>
+        <div class="badge offline" id="badge-MINECRAFT">
+          <div class="dot"></div>
+          <span id="badge-txt-MINECRAFT">CHARGEMENT</span>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">STATUT API</div>
+          <div class="stat-val amber" id="api-status-MINECRAFT">...</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">UPTIME</div>
+          <div class="stat-val amber" id="uptime-MINECRAFT">--:--</div>
+        </div>
+      </div>
+
+      <div class="pbar-label">ÉTAT</div>
+      <div class="pbar-track">
+        <div class="pbar-fill green" id="pbar-MINECRAFT" style="width:0%"></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn green" id="btn-start-MINECRAFT" onclick="startServer('MINECRAFT')" disabled>[ START ]</button>
+        <button class="btn red"   id="btn-stop-MINECRAFT"  onclick="stopServer('MINECRAFT')"  disabled>[ STOP ]</button>
+        <button class="btn amber" onclick="checkStatus('MINECRAFT')">[ REFRESH ]</button>
+        <button class="btn blue"  onclick="showToast('IP: jojopolo.fr:25565', 'var(--blue)')">[ IP ]</button>
+      </div>
+    </div>
+
+    <!-- ZOMBOID -->
+    <div class="card offline" id="card-ZOMBOID">
+      <div class="card-head">
+        <div class="card-title">
+          <div class="game-name">PROJECT ZOMBOID</div>
+          <div class="game-sub">Build 41</div>
+        </div>
+        <div class="badge offline" id="badge-ZOMBOID">
+          <div class="dot"></div>
+          <span id="badge-txt-ZOMBOID">NON CONFIGURÉ</span>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">STATUT API</div>
+          <div class="stat-val muted" id="api-status-ZOMBOID">--</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">UPTIME</div>
+          <div class="stat-val muted" id="uptime-ZOMBOID">--:--</div>
+        </div>
+      </div>
+
+      <div class="pbar-label">ÉTAT</div>
+      <div class="pbar-track">
+        <div class="pbar-fill green" id="pbar-ZOMBOID" style="width:0%"></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn green" id="btn-start-ZOMBOID" disabled>[ START ]</button>
+        <button class="btn red"   id="btn-stop-ZOMBOID"  disabled>[ STOP ]</button>
+        <button class="btn amber" disabled>[ REFRESH ]</button>
+        <button class="btn blue"  onclick="showToast('IP: jojopolo.fr:16261', 'var(--blue)')">[ IP ]</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CONSOLE -->
+  <div class="console">
+    <div class="console-title">JOURNAL SYSTÈME</div>
+    <div class="log-lines" id="log-lines">
+      <div class="log-line">
+        <span class="log-time">--:--:--</span>
+        <span class="log-info">[INFO]</span>
+        <span class="log-msg">Connexion à l'API en cours...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="mini">
+      <div class="mini-label">SERVEURS ACTIFS</div>
+      <div class="mini-val" id="active-count">0 / 2</div>
+    </div>
+    <div class="mini">
+      <div class="mini-label">DERNIÈRE MAJ</div>
+      <div class="mini-val" id="last-refresh">--:--</div>
+    </div>
+    <div class="mini">
+      <div class="mini-label">API</div>
+      <div class="mini-val" id="api-health" style="color:var(--amber)">...</div>
+    </div>
+  </div>
+
+</div><!-- .wrap -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ─── CONFIG ───────────────────────────────────────────────
+  const API_BASE = 'http://jojopolo.fr:8080/api/process';
+  // Quand Joris ajoute ZOMBOID, retire le commentaire ci-dessous :
+  // const SERVERS = ['MINECRAFT', 'ZOMBOID'];
+  const SERVERS = ['MINECRAFT'];
+  // ──────────────────────────────────────────────────────────
+
+  const uptimeCounters = {};
+  let activeCount = 0;
+
+  // Stars
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 50; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top  = Math.random() * 100 + '%';
+    s.style.animationDelay    = (Math.random() * 3) + 's';
+    s.style.animationDuration = (2 + Math.random() * 3) + 's';
+    starsEl.appendChild(s);
+  }
+
+  // Clock
+  function updateClock() {
+    const n = new Date(), p = n => String(n).padStart(2,'0');
+    document.getElementById('clock').textContent = p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds());
+  }
+  updateClock(); setInterval(updateClock, 1000);
+
+  // Toast
+  function showToast(msg, color) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.borderColor = color || 'var(--green)';
+    t.style.color = color || 'var(--green)';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  // Log
+  function addLog(tag, tagClass, msg) {
+    const n = new Date(), p = n => String(n).padStart(2,'0');
+    const time = p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds());
+    const el = document.getElementById('log-lines');
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="log-time">${time}</span><span class="${tagClass}">${tag}</span><span class="log-msg">${msg}</span>`;
+    el.appendChild(line);
+    // garde max 6 lignes
+    while (el.children.length > 6) el.removeChild(el.firstChild);
+  }
+
+  // Uptime counter
+  function startUptime(srv) {
+    if (uptimeCounters[srv]) clearInterval(uptimeCounters[srv]);
+    let secs = 0;
+    uptimeCounters[srv] = setInterval(() => {
+      secs++;
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      const s = secs % 60;
+      const p = n => String(n).padStart(2,'0');
+      document.getElementById('uptime-'+srv).textContent = h > 0
+        ? p(h)+':'+p(m)+':'+p(s)
+        : p(m)+':'+p(s);
+    }, 1000);
+  }
+
+  function stopUptime(srv) {
+    if (uptimeCounters[srv]) { clearInterval(uptimeCounters[srv]); delete uptimeCounters[srv]; }
+    document.getElementById('uptime-'+srv).textContent = '--:--';
+  }
+
+  // Update card UI based on status string from API ("Up" or "Down")
+  function applyStatus(srv, status) {
+    const isUp = status === 'Up';
+    const card  = document.getElementById('card-'+srv);
+    const badge = document.getElementById('badge-'+srv);
+    const txt   = document.getElementById('badge-txt-'+srv);
+    const apiSt = document.getElementById('api-status-'+srv);
+    const pbar  = document.getElementById('pbar-'+srv);
+    const btnStart = document.getElementById('btn-start-'+srv);
+    const btnStop  = document.getElementById('btn-stop-'+srv);
+
+    card.className  = 'card ' + (isUp ? 'online' : 'offline');
+    badge.className = 'badge ' + (isUp ? 'online' : 'offline');
+    badge.querySelector('.dot').className = 'dot' + (isUp ? ' pulse' : '');
+    txt.textContent = isUp ? 'EN LIGNE' : 'HORS LIGNE';
+
+    apiSt.textContent = status;
+    apiSt.className   = 'stat-val ' + (isUp ? 'green' : 'muted');
+
+    pbar.style.width = isUp ? '100%' : '0%';
+    pbar.className   = 'pbar-fill ' + (isUp ? 'green' : 'red');
+
+    btnStart.disabled = isUp;
+    btnStop.disabled  = !isUp;
+
+    if (isUp && !uptimeCounters[srv]) startUptime(srv);
+    if (!isUp) stopUptime(srv);
+  }
+
+  // API calls
+  async function checkStatus(srv) {
+    try {
+      const r = await fetch(`${API_BASE}/status/${srv}`);
+      if (!r.ok) throw new Error('HTTP '+r.status);
+      const status = await r.text();
+      applyStatus(srv, status.trim());
+      document.getElementById('err-banner').style.display = 'none';
+      document.getElementById('api-health').textContent = 'OK';
+      document.getElementById('api-health').style.color = 'var(--green)';
+    } catch(e) {
+      document.getElementById('err-banner').style.display = 'block';
+      document.getElementById('api-health').textContent = 'ERR';
+      document.getElementById('api-health').style.color = 'var(--red)';
+      addLog('[ERR]', 'log-err', `Impossible de contacter l'API (${srv})`);
+    }
+    const n = new Date(), p = n => String(n).padStart(2,'0');
+    document.getElementById('last-refresh').textContent = p(n.getHours())+':'+p(n.getMinutes());
+    refreshActiveCount();
+  }
+
+  async function startServer(srv) {
+    const btn = document.getElementById('btn-start-'+srv);
+    btn.disabled = true; btn.textContent = '[ ... ]';
+    addLog('[INFO]', 'log-info', `Démarrage de ${srv}...`);
+    showToast('Démarrage de '+srv+'...', 'var(--amber)');
+    try {
+      const r = await fetch(`${API_BASE}/start/${srv}`, { method: 'POST' });
+      if (!r.ok) throw new Error('HTTP '+r.status);
+      addLog('[OK]', 'log-ok', srv+' démarré avec succès');
+      showToast(srv+' EN LIGNE !', 'var(--green)');
+      // petit délai pour laisser le serveur démarrer
+      setTimeout(() => checkStatus(srv), 2000);
+    } catch(e) {
+      addLog('[ERR]', 'log-err', 'Erreur démarrage '+srv+' : '+e.message);
+      showToast('Erreur : '+e.message, 'var(--red)');
+      btn.disabled = false; btn.textContent = '[ START ]';
+    }
+  }
+
+  async function stopServer(srv) {
+    const btn = document.getElementById('btn-stop-'+srv);
+    btn.disabled = true; btn.textContent = '[ ... ]';
+    addLog('[WARN]', 'log-warn', `Arrêt de ${srv}...`);
+    showToast('Arrêt de '+srv+'...', 'var(--amber)');
+    try {
+      const r = await fetch(`${API_BASE}/stop/${srv}`, { method: 'POST' });
+      if (!r.ok) throw new Error('HTTP '+r.status);
+      addLog('[OK]', 'log-ok', srv+' arrêté');
+      showToast(srv+' ARRÊTÉ', 'var(--red)');
+      setTimeout(() => checkStatus(srv), 2000);
+    } catch(e) {
+      addLog('[ERR]', 'log-err', 'Erreur arrêt '+srv+' : '+e.message);
+      showToast('Erreur : '+e.message, 'var(--red)');
+      btn.disabled = false; btn.textContent = '[ STOP ]';
+    }
+  }
+
+  function refreshActiveCount() {
+    let count = 0;
+    SERVERS.forEach(srv => {
+      const el = document.getElementById('api-status-'+srv);
+      if (el && el.textContent === 'Up') count++;
+    });
+    document.getElementById('active-count').textContent = count+' / '+SERVERS.length;
+  }
+
+  // Init — fetch all statuses on load
+  function init() {
+    SERVERS.forEach(srv => checkStatus(srv));
+  }
+
+  // Auto-refresh toutes les 30 secondes
+  init();
+  setInterval(() => SERVERS.forEach(srv => checkStatus(srv)), 30000);
+</script>
+</body>
+</html>
